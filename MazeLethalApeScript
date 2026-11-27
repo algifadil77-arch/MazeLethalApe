@@ -1,0 +1,228 @@
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local targetGuiParent = nil
+pcall(function()
+	if game:GetService("CoreGui") then
+		targetGuiParent = game:GetService("CoreGui")
+	end
+end)
+if not targetGuiParent then
+	targetGuiParent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- Ambil Nama Game Secara Otomatis
+local gameName = "Maze Teleport"
+pcall(function()
+	local info = MarketplaceService:GetProductInfo(game.PlaceId)
+	if info and info.Name then
+		gameName = info.Name
+	end
+end)
+
+-- Destroy UI lama jika ada
+if targetGuiParent:FindFirstChild("MazeTpUI") then
+	targetGuiParent.MazeTpUI:Destroy()
+end
+
+-- Fungsi cari target BasePart / Model di Workspace
+local function findTargetCFrame(name)
+	local obj = Workspace:FindFirstChild(name, true)
+	if not obj then
+		return nil
+	end
+	if obj:IsA("BasePart") then
+		return obj.CFrame + Vector3.new(0, 3, 0)
+	elseif obj:IsA("Model") then
+		local pivot = obj:GetPivot()
+		return pivot + Vector3.new(0, 3, 0)
+	end
+	return nil
+end
+
+local function teleportTo(targetName)
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return false, "Character/HRP not found"
+	end
+
+	local cf = findTargetCFrame(targetName)
+	if not cf then
+		return false, targetName .. " not found"
+	end
+
+	pcall(function()
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.AssemblyAngularVelocity = Vector3.zero
+		hrp.CFrame = cf
+	end)
+	return true, "TP -> " .. targetName
+end
+
+-- Ukuran UI kecil
+local FULL_WIDTH = 210
+local FULL_HEIGHT = 138
+local HEADER_HEIGHT = 28
+local FOOTER_HEIGHT = 20
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MazeTpUI"
+ScreenGui.Parent = targetGuiParent
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, FULL_WIDTH, 0, FULL_HEIGHT)
+MainFrame.Position = UDim2.new(0.5, -math.floor(FULL_WIDTH / 2), 0.35, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 25)
+MainFrame.BackgroundTransparency = 0.12
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 6)
+
+-- Header
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, HEADER_HEIGHT)
+Header.BackgroundTransparency = 1
+Header.Parent = MainFrame
+
+local MapLabel = Instance.new("TextLabel")
+MapLabel.Size = UDim2.new(1, -32, 1, -2)
+MapLabel.Position = UDim2.new(0, 8, 0, 1)
+MapLabel.BackgroundTransparency = 1
+MapLabel.Text = gameName
+MapLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+MapLabel.TextSize = 11
+MapLabel.Font = Enum.Font.SourceSansBold
+MapLabel.TextXAlignment = Enum.TextXAlignment.Left
+MapLabel.TextTruncate = Enum.TextTruncate.AtEnd
+MapLabel.Parent = Header
+
+local ArrowBtn = Instance.new("TextButton")
+ArrowBtn.Size = UDim2.new(0, 22, 0, 22)
+ArrowBtn.Position = UDim2.new(1, -24, 0, 3)
+ArrowBtn.BackgroundTransparency = 1
+ArrowBtn.Text = "v"
+ArrowBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ArrowBtn.TextSize = 12
+ArrowBtn.Font = Enum.Font.SourceSansBold
+ArrowBtn.Parent = Header
+
+local HeaderLine = Instance.new("Frame")
+HeaderLine.Size = UDim2.new(1, -16, 0, 1)
+HeaderLine.Position = UDim2.new(0, 8, 1, -1)
+HeaderLine.BackgroundColor3 = Color3.fromRGB(55, 55, 60)
+HeaderLine.BorderSizePixel = 0
+HeaderLine.Parent = Header
+
+-- Content
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, -16, 1, -(HEADER_HEIGHT + FOOTER_HEIGHT + 8))
+Content.Position = UDim2.new(0, 8, 0, HEADER_HEIGHT + 4)
+Content.BackgroundTransparency = 1
+Content.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Parent = Content
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Padding = UDim.new(0, 5)
+
+local function makeTpButton(text, targetName, order)
+	local btn = Instance.new("TextButton")
+	btn.LayoutOrder = order
+	btn.Size = UDim2.new(1, 0, 0, 24)
+	btn.BackgroundColor3 = Color3.fromRGB(34, 34, 40)
+	btn.BorderSizePixel = 0
+	btn.Text = text
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.TextSize = 11
+	btn.Font = Enum.Font.SourceSansBold
+	btn.Parent = Content
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 4)
+
+	btn.MouseButton1Click:Connect(function()
+		local _, msg = teleportTo(targetName)
+		btn.Text = msg
+		task.wait(1)
+		if btn and btn.Parent then
+			btn.Text = text
+		end
+	end)
+
+	return btn
+end
+
+local btnArea = makeTpButton("TP Maze Area", "ComputerMazeArea", 1)
+local btnGate = makeTpButton("TP Maze Gate", "ComputerMazeGate", 2)
+
+-- Footer
+local Footer = Instance.new("Frame")
+Footer.Size = UDim2.new(1, 0, 0, FOOTER_HEIGHT)
+Footer.Position = UDim2.new(0, 0, 1, -FOOTER_HEIGHT)
+Footer.BackgroundTransparency = 1
+Footer.Parent = MainFrame
+
+local FooterLine = Instance.new("Frame")
+FooterLine.Size = UDim2.new(1, -16, 0, 1)
+FooterLine.Position = UDim2.new(0, 8, 0, 0)
+FooterLine.BackgroundColor3 = Color3.fromRGB(55, 55, 60)
+FooterLine.BorderSizePixel = 0
+FooterLine.Parent = Footer
+
+local FooterLabel = Instance.new("TextLabel")
+FooterLabel.Size = UDim2.new(1, 0, 1, -1)
+FooterLabel.Position = UDim2.new(0, 0, 0, 1)
+FooterLabel.BackgroundTransparency = 1
+FooterLabel.Text = "by AG HUB"
+FooterLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+FooterLabel.TextSize = 10
+FooterLabel.Font = Enum.Font.SourceSansItalic
+FooterLabel.TextXAlignment = Enum.TextXAlignment.Center
+FooterLabel.Parent = Footer
+
+-- RGB Animation
+local RGB_SPEED = 0.25
+local rgbConn
+rgbConn = RunService.RenderStepped:Connect(function()
+	if not ScreenGui.Parent then
+		if rgbConn then
+			rgbConn:Disconnect()
+		end
+		return
+	end
+
+	local baseHue = (os.clock() * RGB_SPEED) % 1
+	MapLabel.TextColor3 = Color3.fromHSV(baseHue, 0.85, 1)
+	ArrowBtn.TextColor3 = Color3.fromHSV((baseHue + 0.12) % 1, 0.85, 1)
+	btnArea.TextColor3 = Color3.fromHSV((baseHue + 0.24) % 1, 0.85, 1)
+	btnGate.TextColor3 = Color3.fromHSV((baseHue + 0.36) % 1, 0.85, 1)
+	FooterLabel.TextColor3 = Color3.fromHSV((baseHue + 0.48) % 1, 0.85, 1)
+end)
+
+-- Collapse
+local isCollapsed = false
+ArrowBtn.MouseButton1Click:Connect(function()
+	isCollapsed = not isCollapsed
+	if isCollapsed then
+		Content.Visible = false
+		Footer.Visible = false
+		HeaderLine.Visible = false
+		MainFrame.Size = UDim2.new(0, FULL_WIDTH, 0, HEADER_HEIGHT)
+		ArrowBtn.Text = ">"
+	else
+		Content.Visible = true
+		Footer.Visible = true
+		HeaderLine.Visible = true
+		MainFrame.Size = UDim2.new(0, FULL_WIDTH, 0, FULL_HEIGHT)
+		ArrowBtn.Text = "v"
+	end
+end)
